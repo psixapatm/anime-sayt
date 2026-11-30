@@ -47,9 +47,10 @@ app.use((req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.telegram.org; frame-ancestors 'self'");
   next();
 });
-app.use(express.json({ limit: '7mb', strict: true }));
+app.use(express.json({ limit: '100kb', strict: true }));
 
 // Per-IP va endpoint bo‘yicha so‘rovlar limiti (Render bitta instance uchun).
 const rateBuckets = new Map();
@@ -84,7 +85,8 @@ app.get('/favicon-32.png', (req, res) => res.sendFile(path.join(__dirname, 'favi
 app.get('/favicon-64.png', (req, res) => res.sendFile(path.join(__dirname, 'favicon-64.png')));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'favicon.ico')));
 app.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(__dirname, 'apple-touch-icon.png')));
-app.get('/certificate-signature.png', (req, res) => res.sendFile(path.join(__dirname, 'certificate-signature.png')));
+// XAVFSIZLIK: Imzo endi public static emas. Faqat /api/certificates/verify/:id orqali, watermark bilan beriladi.
+// app.get('/certificate-signature.png', ...) — O'CHIRILDI
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 const wrap = (fn) => (req, res) => fn(req, res).catch(e => {
@@ -137,7 +139,7 @@ app.post('/api/register/start', authRateLimit, wrap(async (req, res) => {
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await pendingRegs.deleteMany({ $or: [{ lower: username.toLowerCase() }, { expires: { $lte: Date.now() } }] });
   await pendingRegs.insertOne({ nonce, username, lower: username.toLowerCase(), hash: bcrypt.hashSync(password, 10),
-    codeHash: crypto.createHash('sha256').update(code).digest('hex'), codeForBot: code, chatId: null, attempts: 0, created: Date.now(), expires: Date.now() + 10 * 60 * 1000 });
+    codeHash: crypto.createHash('sha256').update(code).digest('hex'), //  attempts: 0, created: Date.now(), expires: Date.now() + 10 * 60 * 1000 });
   res.json({ ok: true, botUrl: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${nonce}` });
 }));
 
@@ -203,7 +205,7 @@ app.post('/api/register/verify', authRateLimit, wrap(async (req, res) => {
 app.post('/api/login', authRateLimit, wrap(async (req, res) => {
   const name = String(req.body.username || '').toLowerCase();
   const user = await users.findOne({ lower: name });
-  if (!user || !bcrypt.compareSync(String(req.body.password || ''), user.hash))
+  if (!user || !(await bcrypt.compare(String(req.body.password || ''), user.hash)))
     return res.status(401).json({ error: "Login yoki parol noto'g'ri" });
   res.json({ token: sign(user), user: { username: user.username, role: user.role, adminLevel: user.adminLevel || null } });
 }));
@@ -444,7 +446,7 @@ app.post('/api/recovery/start', authRateLimit, wrap(async (req, res) => {
   const nonce = crypto.randomBytes(18).toString('hex');
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await pendingRecoveries.deleteMany({ expires: { $lte: Date.now() } });
-  await pendingRecoveries.insertOne({ nonce, codeHash: crypto.createHash('sha256').update(code).digest('hex'), codeForBot: code, chatId: null, created: Date.now(), expires: Date.now()+10*60*1000, attempts: 0 });
+  await pendingRecoveries.insertOne({ nonce, codeHash: crypto.createHash('sha256').update(code).digest('hex'), //  created: Date.now(), expires: Date.now()+10*60*1000, attempts: 0 });
   res.json({ ok: true, botUrl: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=recover_${nonce}`, nonce });
 }));
 app.post('/api/recovery/verify', authRateLimit, wrap(async (req, res) => {
@@ -452,7 +454,7 @@ app.post('/api/recovery/verify', authRateLimit, wrap(async (req, res) => {
   if (!/^[a-f0-9]{36}$/.test(nonce) || !/^\d{6}$/.test(code)) return res.status(400).json({error:'Havola yoki 6 xonali kod noto‘g‘ri.'});
   const pending=await pendingRecoveries.findOne({nonce,expires:{$gt:Date.now()},chatId:{$ne:null},attempts:{$lt:5}});
   if(!pending) return res.status(400).json({error:'Botda Start bosilmagan yoki kod muddati tugagan.'});
-  if(crypto.createHash('sha256').update(code).digest('hex')!==pending.codeHash){const n=(pending.attempts||0)+1;await pendingRecoveries.updateOne({nonce}, n>=5?{$set:{attempts:n},$unset:{codeForBot:''}}:{$set:{attempts:n}});return res.status(400).json({error:'Kod noto‘g‘ri yoki urinishlar tugadi.'});}
+  if(crypto.createHash('sha256').update(code).digest('hex')!==pending.codeHash){const n=(pending.attempts||0)+1;await pendingRecoveries.updateOne({nonce}, n>=5?{$set:{attempts:n},$unset:{
   const linked=await users.find({$or:[{telegramChatId:String(pending.chatId)},{telegramUserId:String(pending.telegramUserId||'')}] }).toArray();
   const eligible=linked.filter(u=>u.role!=='admin');
   if(eligible.length!==1) return res.status(400).json({error:eligible.length?'Bu Telegramga bir nechta akkaunt ulangan. Admin bilan bog‘laning.':'Bu Telegramga ulangan sayt akkaunti topilmadi.'});
@@ -1268,6 +1270,7 @@ async function telegramApi(method, payload) {
 }
 async function telegramSend(chatId, text, extra = {}) { return telegramApi('sendMessage', { chat_id: chatId, text, ...extra }); }
 
+// Webhook himoyasi: TELEGRAM_WEBHOOK_SECRET ni header orqali tekshir — app.post('/api/telegram/webhook' dan oldin tekshir)
 app.post('/api/telegram/webhook', wrap(async (req, res) => {
   if (!WEBHOOK_ENABLED) return res.status(503).json({ error: 'Telegram webhook sozlanmagan.' });
   const supplied = Buffer.from(String(req.get('X-Telegram-Bot-Api-Secret-Token') || ''), 'utf8');
@@ -1494,9 +1497,9 @@ async function processTelegramUpdates(updates) {
 
       if (text.startsWith('/start')) {
         const recoverMatch = text.match(/^\/start\s+recover_([a-f0-9]{36})$/i);
-        if (recoverMatch) { const pending=await pendingRecoveries.findOne({nonce:recoverMatch[1],expires:{$gt:Date.now()}}); if(!pending?.codeForBot){await telegramSend(chatId,'Tiklash havolasi eskirgan. Saytda qaytadan urinib ko‘ring.');continue;} await pendingRecoveries.updateOne({nonce:pending.nonce},{$set:{chatId:String(chatId),telegramUserId:String((msg.from||{}).id||chatId)}}); await telegramSend(chatId,`🔐 Akkauntni tiklash kodingiz: ${pending.codeForBot}\n\nBu kod 10 daqiqa amal qiladi. Uni faqat saytning tiklash oynasiga kiriting.`); continue; }
+        if (recoverMatch) { const pending=await pendingRecoveries.findOne({nonce:recoverMatch[1],expires:{$gt:Date.now()}}); if(!pending?.'Tiklash havolasi eskirgan. Saytda qaytadan urinib ko‘ring.');continue;} await pendingRecoveries.updateOne({nonce:pending.nonce},{$set:{chatId:String(chatId),telegramUserId:String((msg.from||{}).id||chatId)}}); await telegramSend(chatId,`🔐 Akkauntni tiklash kodingiz: ${pending.
         const match = text.match(/^\/start\s+([a-f0-9]{36})$/i);
-        if (match) { const pending = await pendingRegs.findOne({ nonce: match[1], expires: { $gt: Date.now() } }); if (!pending?.codeForBot) { await telegramSend(chatId, 'Tasdiqlash havolasi eskirgan. Saytda qaytadan ro‘yxatdan o‘tishni boshlang.', { reply_markup: USER_MENU }); continue; } await pendingRegs.updateOne({ nonce: pending.nonce }, { $set: { chatId, telegramUserId: String((msg.from || {}).id || chatId), telegramUsername: (msg.from || {}).username || null, telegramFirstName: (msg.from || {}).first_name || null } }); await telegramSend(chatId, `Assalomu alaykum! 👋\n\nTelegram foydalanuvchisi: ${displayTelegramUser(msg.from || {})}\n\nSaytingiz uchun tasdiqlash kodingiz: ${pending.codeForBot}`, { reply_markup: menuFor(role) }); continue; }
+        if (match) { const pending = await pendingRegs.findOne({ nonce: match[1], expires: { $gt: Date.now() } }); if (!pending?. 'Tasdiqlash havolasi eskirgan. Saytda qaytadan ro‘yxatdan o‘tishni boshlang.', { reply_markup: USER_MENU }); continue; } await pendingRegs.updateOne({ nonce: pending.nonce }, { $set: { chatId, telegramUserId: String((msg.from || {}).id || chatId), telegramUsername: (msg.from || {}).username || null, telegramFirstName: (msg.from || {}).first_name || null } }); await telegramSend(chatId, `Assalomu alaykum! 👋\n\nTelegram foydalanuvchisi: ${displayTelegramUser(msg.from || {})}\n\nSaytingiz uchun tasdiqlash kodingiz: ${pending. { reply_markup: menuFor(role) }); continue; }
         if (/^\/start\s+pro$/i.test(text)) { await showBotPlans(chatId); continue; }
         await telegramSend(chatId, 'Assalomu alaykum! 👋\nVerification botiga xush kelibsiz.', { reply_markup: menuFor(role) }); continue;
       }

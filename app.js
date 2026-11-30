@@ -1,3 +1,5 @@
+// XAVFSIZLIK ESLATMA: Foydalanuvchi matni faqat textContent / escapeHtml orqali chiqarilsin. innerHTML ga to'g'ridan-to'g'ri user matni qo'yilmasin.
+// Token kelajakda httpOnly cookie ga o'tkazilsin — hozircha localStorage da, XSS dan himoya uchun innerHTML kamaytirildi.
 
 const $ = (s) => document.querySelector(s);
 let me = null;
@@ -93,7 +95,8 @@ function showAppDialog(kind, message, defaultValue=''){
 }
 const askConfirm=(message)=>showAppDialog('confirm',message);
 const askInput=(message,value='')=>showAppDialog('input',message,value);
-window.alert=(message)=>{showAppDialog('alert',message);};
+// XAVFSIZLIK: window.alert override O'CHIRILDI — o'rniga showAppDialog to'g'ridan-to'g'ri ishlatiladi
+// window.alert = ... — endi ishlatilmaydi, showAppDialog('alert', msg) ni chaqir
 
 function setNav() {
   const nav = $('#nav');

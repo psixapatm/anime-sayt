@@ -1,3 +1,4 @@
+/* DASTURLASH KURSI - V7 ZAMONAVIY DIZAYN - agar bu izoh ko'rinmasa eski CSS yuklangan */
 
 :root{--bg:#f4f2fb;--ink:#1b1840;--card:#fff;--mut:#6b6890;--acc:#e5486f;--acc2:#6f5cf0;--line:#dcd8ec;--shadow:0 10px 30px rgba(40,30,90,.14)}
 *{box-sizing:border-box}
@@ -716,3 +717,15 @@ body{font-family:'Nunito Sans',system-ui,sans-serif !important}
 h1,h2,h3{font-family:'Bricolage Grotesque',system-ui,sans-serif !important}
 header{background:color-mix(in srgb, var(--bg) 86%, transparent) !important; backdrop-filter:blur(14px) !important}
 button.pri, a.btn.pri{background:#6F5CF0 !important; border-color:#6F5CF0 !important; color:#fff !important; box-shadow:0 10px 24px rgba(111,92,240,.32) !important}
+
+/* ===== V7 ZAMONAVIY DIZAYN - preview dagi ko'rinish, endi haqiqiy saytda ===== */
+:root{--bg:#0b0f1e;--ink:#eef2ff;--card:#141a30;--mut:#9aa3c7;--acc:#7c5cff;--acc2:#00d4ff;--line:#232a4a}
+body{background:radial-gradient(900px 500px at 15% -10%,rgba(124,92,255,.35),transparent),radial-gradient(800px 500px at 90% 0,rgba(0,212,255,.22),transparent),var(--bg);color:var(--ink)}
+header{background:rgba(11,15,30,.82);border-bottom:1px solid var(--line)}
+.land{padding:38px 0 10px}
+.land h1{font-size:clamp(32px,5vw,52px);line-height:1.05;letter-spacing:-1px}
+.land h1::after{content:"";display:block;width:72px;height:5px;border-radius:99px;margin-top:14px;background:linear-gradient(90deg,var(--acc),var(--acc2))}
+button.pri{background:linear-gradient(135deg,var(--acc),#e5486f);border:none;box-shadow:0 10px 30px rgba(124,92,255,.4)}
+.item .poster{border-radius:20px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.player{border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.45);background:#000}
+.form,.panel{background:linear-gradient(180deg,#161d38,#121830);border:1px solid var(--line);border-radius:20px}

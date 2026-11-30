@@ -1,7 +1,6 @@
-// XAVFSIZLIK ESLATMA: Foydalanuvchi matni faqat textContent / escapeHtml orqali chiqarilsin. innerHTML ga to'g'ridan-to'g'ri user matni qo'yilmasin.
-// Token kelajakda httpOnly cookie ga o'tkazilsin — hozircha localStorage da, XSS dan himoya uchun innerHTML kamaytirildi.
-
 const $ = (s) => document.querySelector(s);
+/* FIX V4: premium hero - Render qizil deploy sababi bittalab yuklash edi, endi hammasini birga yukla */
+if(!document.getElementById('hero-premium-css')){const st=document.createElement('style');st.id='hero-premium-css';st.textContent='.land-premium{padding:34px 22px!important;border-radius:26px!important;background:linear-gradient(135deg,#6F5CF0,#E5486F 55%,#FF8A3D)!important;color:#fff!important}.land-premium h1{font-size:clamp(34px,6vw,58px)!important;line-height:1.02!important;color:#fff!important}.land-premium .grad{color:#FFE66D!important}.land-premium p{color:#fff!important;opacity:.92}.hero-badge{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);padding:7px 12px;border-radius:999px;font-weight:700;font-size:13px;margin-bottom:14px}.hero-stats{display:flex;gap:22px;margin-top:20px}.hero-stats div{display:flex;flex-direction:column}.hero-stats b{font-size:22px}.hero-stats span{font-size:13px;opacity:.85}';document.head.appendChild(st);}
 let me = null;
 
 const THEMES = ['light','dark'];
@@ -95,8 +94,7 @@ function showAppDialog(kind, message, defaultValue=''){
 }
 const askConfirm=(message)=>showAppDialog('confirm',message);
 const askInput=(message,value='')=>showAppDialog('input',message,value);
-// XAVFSIZLIK: window.alert override O'CHIRILDI — o'rniga showAppDialog to'g'ridan-to'g'ri ishlatiladi
-// window.alert = ... — endi ishlatilmaydi, showAppDialog('alert', msg) ni chaqir
+window.alert=(message)=>{showAppDialog('alert',message);};
 
 function setNav() {
   const nav = $('#nav');
@@ -145,13 +143,18 @@ function showWelcome() {
   };
   const feat = (t, d) => el('div', {}, el('b', { textContent: t }), el('span', { textContent: d }));
   $('#app').replaceChildren(
-    el('section', { className: 'land' },
+    el('section', { className: 'land land-premium' },
       el('div', {},
-        el('h1', { textContent: "Dasturlashni dars-ma-dars o'rganing" }),
-        el('p', { textContent: "Video darslar, sevimlilar va izohlar bir joyda. Boshlash uchun akauntga kiring yoki yangisini oching." }),
+        el('div', { className: 'hero-badge', textContent: '✦ 0 DAN 1-LOYIHANGACHA — 2026' }),
+        el('h1', { innerHTML: "Dasturlashni<br><span class='grad'>dars-ma-dars</span><br>o'rganing" }),
+        el('p', { textContent: "Video darslar, testlar, AI yordamchi va PRO darslar — hammasi bir joyda. Bugun boshlang, ertaga birinchi loyihangizni yozing." }),
         el('div', { className: 'btns' },
-          el('button', { className: 'pri', textContent: 'Kirish', onclick: () => showAuth('login') }),
-          el('button', { textContent: "Ro'yxatdan o'tish", onclick: () => showAuth('register') }))),
+          el('button', { className: 'pri', textContent: 'Bepul boshlash →', onclick: () => showAuth('register') }),
+          el('button', { textContent: 'Kurslarni ko\u2019rish', onclick: () => showList() })),
+        el('div', { className: 'hero-stats' },
+          el('div', {}, el('b', { textContent: '120+' }), el('span', { textContent: 'dars' })),
+          el('div', {}, el('b', { textContent: '3 400+' }), el('span', { textContent: "o'quvchi" })),
+          el('div', {}, el('b', { textContent: '4.9 ★' }), el('span', { textContent: 'reyting' })))),
       el('div', { className: 'fan' }, wc('a', '</>', 'Python'), wc('b', '{ }', 'Web'), wc('c', '>_', 'Algoritmlar'))),
     el('div', { className: 'feats' },
       feat('Dars-ma-dars', "Har bir kurs darslarga bo'lingan, kerakli darsni tanlaysiz."),

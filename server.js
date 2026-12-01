@@ -1,3 +1,19 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 const express = require('express');
 const path = require('path');
 const crypto = require('crypto');
@@ -68,7 +84,7 @@ app.get('/favicon-32.png', (req, res) => res.sendFile(path.join(__dirname, 'favi
 app.get('/favicon-64.png', (req, res) => res.sendFile(path.join(__dirname, 'favicon-64.png')));
 app.get('/favicon.ico', (req, res) => res.sendFile(path.join(__dirname, 'favicon.ico')));
 app.get('/apple-touch-icon.png', (req, res) => res.sendFile(path.join(__dirname, 'apple-touch-icon.png')));
-// V6 imzo route lari pastda, wrap aniqlangandan keyin (yuqorida bo'lsa server ishga tushmaydi)
+app.get('/certificate-signature.png', (req, res) => res.sendFile(path.join(__dirname, 'certificate-signature.png')));
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
 
 const wrap = (fn) => (req, res) => fn(req, res).catch(e => {
@@ -79,36 +95,6 @@ const aiWrap = (fn) => (req, res) => fn(req, res).catch(e => {
   const message = String(e?.message || 'Gemini AI bilan ishlashda xatolik yuz berdi.');
   res.status(502).json({ error: message.slice(0, 400) });
 });
-// V6 XAVFSIZLIK: imzo endi GitHub da ham, ochiq URL da ham YO'Q.
-// Sababi: repo public bo'lsa, /certificate-signature.png ni har kim GitHub dan to'g'ridan-to'g'ri yuklab oladi -
-// serverda qanday himoya qilsak ham foydasiz. Shuning uchun imzo faqat Render ENV da saqlanadi.
-// Render -> Environment -> CERT_SIGNATURE_BASE64 = imzo PNG ning base64 matni (data:image/png;base64, siz)
-// Eski ochiq route ni ataylab O'CHIRDIK - endi /certificate-signature.png 404 qaytaradi, bu normal.
-app.get('/certificate-signature.png', (req, res) => res.status(404).json({ error: 'Imzo ochiq URL da berilmaydi' }));
-// Faqat o'z sertifikatini ochayotgan, tizimga kirgan foydalanuvchiga 60 soniyalik bir martalik token beriladi.
-app.post('/api/signature-token', auth, wrap(async (req, res) => {
-  const certId = String(req.body.certId || '');
-  const cert = (certId && certificates) ? await certificates.findOne({ id: certId, userId: req.user.id }) : null;
-  if (!cert) return res.status(403).json({ error: 'Bu sertifikat sizniki emas' });
-  const exp = Math.floor(Date.now()/1000) + 60;
-  const token = crypto.createHmac('sha256', SECRET).update(req.user.id + ':' + certId + ':' + exp).digest('hex');
-  res.json({ token, exp, certId, userId: req.user.id });
-}));
-// Token bilan, faqat 60 soniya, faqat shu sertifikat uchun imzo beriladi. Token siz boshqa hech kim ololmaydi.
-app.get('/api/signature', wrap(async (req, res) => {
-  const { token='', exp='', certId='', userId='' } = req.query;
-  if (!token || !exp || !certId || !userId) return res.status(400).json({ error: 'Token kerak' });
-  if (Number(exp) < Math.floor(Date.now()/1000)) return res.status(403).json({ error: 'Token eskirgan' });
-  const expect = crypto.createHmac('sha256', SECRET).update(String(userId) + ':' + String(certId) + ':' + String(exp)).digest('hex');
-  if (String(token).length !== expect.length || String(token) !== expect) return res.status(403).json({ error: 'Token noto\u2019g\u2019ri' });
-  const b64 = String(process.env.CERT_SIGNATURE_BASE64 || '').trim();
-  if (!b64) return res.status(503).json({ error: 'Imzo serverda sozlanmagan (Render ENV: CERT_SIGNATURE_BASE64)' });
-  const buf = Buffer.from(b64.replace(/^data:image\/\w+;base64,/, ''), 'base64');
-  res.setHeader('Cache-Control', 'no-store, no-cache, private');
-  res.setHeader('Content-Type', 'image/png');
-  res.send(buf);
-}));
-
 const sign = (u) => jwt.sign({ id: u.id, username: u.username, role: u.role, ver: Number(u.tokenVersion || 0) }, SECRET, { algorithm: 'HS256', expiresIn: '7d' });
 const badLoginWords = ['fuck','shit','bitch','asshole','сука','бляд','хуй','пизд','еба','ахмок','ахмоқ','каллакесар','хароми','haromi','iflos','ahmoq','axmoq','suka','blyad','xuy','pizd','ebla'];
 const isCleanLogin = (value) => { const v = String(value || '').toLowerCase().replace(/[_0-9]/g, ''); return !badLoginWords.some(w => v.includes(w)); };
@@ -1671,3 +1657,15 @@ async function pollTelegram() {
   }
   app.listen(process.env.PORT || 3000, () => { console.log('Sayt ishga tushdi'); if (TELEGRAM_BOT_TOKEN) { if (!ADMIN_TELEGRAM_ID) console.warn('ADMIN_TELEGRAM_ID kiritilmagan: admin xabarlari va anonim murojaatlar ishlamaydi.'); if (!WEBHOOK_ENABLED) console.warn('Telegram webhook sozlanmagan: long polling fallback ishlatiladi.'); pollTelegram(); } else console.warn('TELEGRAM_BOT_TOKEN kiritilmagan: Telegram tasdiqlash o‘chiq.'); });
 })().catch(e => { console.error('Bazaga ulanib bo\'lmadi:', e.message); process.exit(1); });
+
+
+
+
+
+
+
+
+
+
+
+

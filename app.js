@@ -1,3 +1,4 @@
+
 const $ = (s) => document.querySelector(s);
 let me = null;
 
@@ -713,7 +714,7 @@ function buildTransparentSignatureDataUrl(src,inkColor='#e2edff'){
         resolve(out.toDataURL('image/png'));
       }catch{resolve(src);}
     };
-    img.onerror=()=>resolve(null);
+    img.onerror=()=>resolve(src);
     img.src=src;
   });
 }
@@ -799,7 +800,7 @@ function buildCertificateHtml(c,sigSrc='/certificate-signature.png'){
       <path d="M120 168l3 3.6-3 3.6-3-3.6z" fill="#9cc7ff" stroke="none"/>
     </g>
   </svg>
-  <div class="sign"><div class="signature-paper">${sigSrc ? '<img class="signature" src="' + sigSrc + '" alt="imzo">' : '<div style="font-family:cursive;font-size:34px;color:#e2edff;transform:rotate(-4deg)">Sobirov M.</div>'}</div><div class="sign-label">IMZO</div></div>
+  <div class="sign"><div class="signature-paper"><img class="signature" src="${sigSrc}" alt="Sayt rahbarining haqiqiy imzosi"></div><div class="sign-label">IMZO</div></div>
   <div class="datebox"><div class="date-label">SANA</div><div class="date-value">${safe(date)}</div></div></div>
   <img class="qr-code" src="${qrUrl}" alt="Sertifikatni tekshirish QR kodi"><div class="meta-foot">SERTIFIKAT RAQAMI: ${safe(c.id)} &nbsp;·&nbsp; TEKSHIRISH: ${safe(verifyUrl)}</div></div></div></body></html>`;
 }
@@ -807,14 +808,7 @@ function buildCertificateHtml(c,sigSrc='/certificate-signature.png'){
 async function printCertificate(c){
   const existing=document.getElementById('certPreviewOverlay');
   if(existing)existing.remove();
-  // V6: imzo endi to'g'ridan-to'g'ri yuklanmaydi. Avval o'z sertifikatimiz uchun 60 soniyalik token olamiz,
-// keyin token bilan imzosi olamiz. Token siz /certificate-signature.png endi umuman ishlamaydi.
-    let sigDataUrl=null;
-    try{
-      const tok=await api('/api/signature-token','POST',{certId:c.id});
-      const sigUrl='/api/signature?token='+encodeURIComponent(tok.token)+'&exp='+tok.exp+'&certId='+encodeURIComponent(tok.certId)+'&userId='+encodeURIComponent(tok.userId);
-      sigDataUrl=await buildTransparentSignatureDataUrl(sigUrl,'#e2edff');
-    }catch(e){ sigDataUrl=null; }
+  const sigDataUrl=await buildTransparentSignatureDataUrl('/certificate-signature.png','#e2edff');
   const html=buildCertificateHtml(c,sigDataUrl);
 
   const overlay=el('div',{id:'certPreviewOverlay',style:'position:fixed;inset:0;z-index:9999;background:rgba(4,8,18,.88);backdrop-filter:blur(8px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px'});
@@ -1195,23 +1189,12 @@ function loadPlayerScript(src){
   });
 }
 function playerFor(url) {
-  const yt = (function(){ try{ const u=new URL(String(url||'').trim()); if(u.hostname.includes('youtu.be')){ const id=u.pathname.split('/').filter(Boolean)[0]; if(/^[\\w-]{11}$/.test(id||'')) return [null,id]; } if(u.hostname.includes('youtube.com')||u.hostname.includes('youtube-nocookie.com')){ const v=u.searchParams.get('v'); if(/^[\\w-]{11}$/.test(v||'')) return [null,v]; const m=u.pathname.match(/\/(?:embed|shorts|live|v)\/([\\w-]{11})/); if(m) return [null,m[1]]; } }catch{} return String(url||'').match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\\w-]{11})/); })();
+  const yt = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
   if (yt) {
     const frame=el('iframe',{className:'player',id:'lesson-youtube-'+Math.random().toString(36).slice(2),src:'https://www.youtube.com/embed/'+yt[1]+'?enablejsapi=1&origin='+encodeURIComponent(location.origin),allow:'autoplay; encrypted-media; picture-in-picture',allowFullscreen:true});
     frame.dataset.youtube='1';
-    const wrap=el('div',{style:'display:flex;flex-direction:column;gap:8px'});
-    const fb=el('a',{href:'https://www.youtube.com/watch?v='+yt[1],target:'_blank',rel:'noopener',style:'font-size:13px;opacity:.85',textContent:'Video shu yerda ochilmasa - YouTube da ochish (YouTube da Embedding ochirilgan bolsa shu yerda bloklanadi)'});
-    wrap.append(frame,fb); wrap.dataset.youtube='1'; wrap.id=frame.id;
-    return wrap;
+    return frame;
   }
-  const drive = String(url||'').match(/drive\.google\.com\/file\/d\/([\w-]{10,})/);
-  if (drive) { return el('iframe',{className:'player',src:'https://drive.google.com/file/d/'+drive[1]+'/preview',allow:'autoplay; encrypted-media; fullscreen',allowFullscreen:true}); }
-  if(String(url||'').includes('youtube.com')||String(url||'').includes('youtu.be')){
-      const box=el('div',{style:'padding:16px;border:1px solid var(--line);border-radius:12px'});
-      box.append(el('p',{textContent:'Bu YouTube havolasidan video ID topilmadi. Havola toliq bo\u2019lishi kerak: https://youtu.be/VIDEO_ID yoki https://www.youtube.com/watch?v=VIDEO_ID'}));
-      box.append(el('a',{href:String(url),target:'_blank',rel:'noopener',textContent:'YouTube da ochish'}));
-      return box;
-    }
   const video=el('video',{className:'player',src:url,controls:true,preload:'metadata'});
   video.addEventListener('playing',()=>setLessonPlaying(true));
   video.addEventListener('pause',()=>setLessonPlaying(false));
@@ -1222,7 +1205,7 @@ function playerFor(url) {
 async function attachLessonPlayer(media){
   if(!media)return;
   window.__lessonVideoPlaying=false;window.__lessonLastMediaTick=0;window.__lessonCurrentTime=0;
-  if(media.tagName==='VIDEO')return; if(media.tagName==='DIV'&&media.querySelector('iframe')){media=media.querySelector('iframe');}
+  if(media.tagName==='VIDEO')return;
   if(media.dataset.youtube==='1'){
     try{
       if(!window.YT?.Player){
